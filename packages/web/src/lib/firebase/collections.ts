@@ -1,0 +1,18 @@
+export const COLLECTIONS = {
+  USERS: 'users',
+  DRIVER_PROFILES: 'driver_profiles',
+  RIDES: 'rides',
+  PACKAGES: 'packages',
+  AGENCIES: 'agencies',
+  SHOPPING_REQUESTS: 'shopping_requests',
+  CONVERSATIONS: 'conversations',
+  MESSAGES: 'messages',
+  TRANSACTIONS: 'transactions',
+  WALLETS: 'wallets',
+  SERVICE_TYPES: 'service_types',
+  FARE_RULES: 'fare_rules',
+  DISCOUNT_CAMPAIGNS: 'discount_campaigns',
+  APP_SETTINGS: 'app_settings',
+  NOTIFICATIONS: 'notifications',
+  ROUTES: 'routes',
+} as const

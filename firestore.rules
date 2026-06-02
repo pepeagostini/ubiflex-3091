@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper functions ─────────────────────────────────────────────────────
+
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuth() && request.auth.uid == uid;
+    }
+
+    // Admin check: via custom claim (preferred) OR via Firestore role field
+    function isAdmin() {
+      return isAuth() && (
+        request.auth.token.role == 'admin' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isDriver() {
+      return isAuth() && (
+        request.auth.token.role == 'driver' ||
+        exists(/databases/$(database)/documents/driver_profiles/$(request.auth.uid))
+      );
+    }
+
+    // ─── Users ────────────────────────────────────────────────────────────────
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) || isAdmin();
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ─── Driver Profiles ──────────────────────────────────────────────────────
+    match /driver_profiles/{driverId} {
+      allow read: if isAuth();
+      allow create: if isOwner(driverId) || isAdmin();
+      allow update: if isOwner(driverId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ─── Routes ───────────────────────────────────────────────────────────────
+    match /routes/{routeId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ─── Rides ────────────────────────────────────────────────────────────────
+    match /rides/{rideId} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.driverId == request.auth.uid ||
+        resource.data.status == 'pending'
+      );
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuth() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        (isDriver() && resource.data.status == 'pending' && request.resource.data.driverId == request.auth.uid) ||
+        resource.data.driverId == request.auth.uid
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ─── Packages ─────────────────────────────────────────────────────────────
+    match /packages/{packageId} {
+      // Any auth'd user can read pending packages (conductor sees all pending)
+      allow read: if isAuth();
+      allow create: if isAuth() && request.resource.data.senderId == request.auth.uid;
+      allow update: if isAuth() && (
+        isAdmin() ||
+        resource.data.senderId == request.auth.uid ||
+        resource.data.driverId == request.auth.uid ||
+        // Any auth'd conductor can accept OR reject a pending package
+        (resource.data.status == 'pending')
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ─── Shopping Requests ────────────────────────────────────────────────────
+    match /shopping_requests/{reqId} {
+      // Any auth'd user can read pending shopping requests (conductor sees all pending)
+      allow read: if isAuth();
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuth() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.driverId == request.auth.uid ||
+        // Any auth'd conductor can accept OR reject a pending shopping request
+        (resource.data.status == 'pending')
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ─── Conversations / Chat ─────────────────────────────────────────────────
+    match /conversations/{rideId} {
+      allow read, write: if isAuth() && (
+        isAdmin() ||
+        get(/databases/$(database)/documents/rides/$(rideId)).data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid
+      );
+
+      match /messages/{msgId} {
+        allow read, write: if isAuth() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/rides/$(rideId)).data.userId == request.auth.uid ||
+          get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid
+        );
+      }
+    }
+
+    // ─── Transactions / Wallets ───────────────────────────────────────────────
+    match /transactions/{txId} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.driverId == request.auth.uid
+      );
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /wallets/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ─── Service Types / Fare Rules ───────────────────────────────────────────
+    match /service_types/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    match /fare_rules/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ─── Discount Campaigns ───────────────────────────────────────────────────
+    match /discount_campaigns/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ─── App Settings ─────────────────────────────────────────────────────────
+    match /app_settings/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ─── Notifications ────────────────────────────────────────────────────────
+    match /notifications/{id} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isAuth();
+      allow update: if isAuth() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Subcollection: notifications/{userId}/items/{notifId}
+    match /notifications/{userId}/items/{notifId} {
+      allow read: if isAuth() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAuth();
+      allow update: if isAuth() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAuth() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // ─── Agencies ─────────────────────────────────────────────────────────────
+    match /agencies/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ─── Promo Codes ──────────────────────────────────────────────────────────
+    match /promo_codes/{code} {
+      allow read: if isAdmin() || (isAuth() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ─── Orders Chat (packages + shopping) ───────────────────────────────────
+    match /orders_chat/{orderId} {
+      allow read, write: if isAuth();
+      match /messages/{msgId} {
+        allow read, write: if isAuth();
+      }
+    }
+
+    // ─── Ratings ─────────────────────────────────────────────────────────────
+    match /ratings/{ratingId} {
+      allow create: if isAuth();
+      allow read: if isAuth() && (
+        isAdmin() ||
+        resource.data.driverId == request.auth.uid ||
+        resource.data.userId == request.auth.uid
+      );
+      allow update, delete: if isAdmin();
+    }
+
+  }
+}

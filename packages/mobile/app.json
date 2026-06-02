@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.ubiflex.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0A0A0A"
+      },
+      "edgeToEdgeEnabled": true,
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyDYPtiSNbX4VnRURMRh8Q3ZIxggDcPIQZ4"
+        }
+      }
+    },
+    "extra": {
+      "apiUrl": "https://ljqgdtrqwlmitemshales-preview-4200.runable.site/",
+      "applicationId": "ljqgdtrqwlmitemshales"
+    },
+    "ios": {
+      "bundleIdentifier": "com.ubiflex.app",
+      "supportsTablet": true,
+      "config": {
+        "googleMapsApiKey": "AIzaSyDYPtiSNbX4VnRURMRh8Q3ZIxggDcPIQZ4"
+      }
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#0A0A0A"
+    },
+    "name": "UbiFlex",
+    "slug": "ubiflex",
+    "version": "1.0.0",
+    "scheme": "ubiflex",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      [
+        "react-native-maps",
+        {
+          "googleMapsApiKey": "AIzaSyDYPtiSNbX4VnRURMRh8Q3ZIxggDcPIQZ4"
+        }
+      ]
+    ]
+  }
+}
